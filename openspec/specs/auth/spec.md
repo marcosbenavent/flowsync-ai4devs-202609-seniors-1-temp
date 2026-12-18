@@ -74,6 +74,10 @@ El sistema SHALL devolver los datos de la cuenta a quien presente un token de ac
 - **WHEN** la cuenta tiene un nombre completo de al menos dos palabras
 - **THEN** `initials` son en mayúsculas la primera letra de la primera palabra y la primera de la segunda
 
+#### Scenario: Iniciales con nombre de una sola palabra
+- **WHEN** la cuenta tiene un nombre completo de una sola palabra
+- **THEN** `initials` son en mayúsculas las dos primeras letras de esa palabra
+
 #### Scenario: Iniciales sin nombre
 - **WHEN** la cuenta no tiene nombre completo
 - **THEN** `initials` son en mayúsculas las dos primeras letras del email anterior a la arroba
@@ -102,15 +106,19 @@ El sistema SHALL revocar el token con el que se hace la petición de cierre de s
 - **THEN** la respuesta es 401
 
 ### Requirement: Formato de las respuestas de la API de acceso
-El sistema SHALL responder siempre en JSON a las peticiones de acceso, envolviendo los datos satisfactorios en una clave `data`.
+El sistema SHALL responder siempre en JSON a las peticiones de acceso, envolviendo en una clave `data` los datos devueltos por el registro, el inicio de sesión y la consulta del perfil.
 
 #### Scenario: Respuesta satisfactoria
-- **WHEN** cualquier operación de acceso termina con éxito
+- **WHEN** el registro, el inicio de sesión o la consulta del perfil terminan con éxito
 - **THEN** el cuerpo es JSON y la información útil cuelga de `data`
 
+#### Scenario: Respuesta del cierre de sesión
+- **WHEN** el cierre de sesión termina con éxito
+- **THEN** el cuerpo es JSON con un campo `message` y no va envuelto en `data`
+
 #### Scenario: Petición que no pide JSON
-- **WHEN** se envía una petición de acceso con una cabecera `Accept` distinta de JSON y un fallo de autenticación
-- **THEN** la respuesta de error sigue siendo JSON
+- **WHEN** se envía cualquier petición con una cabecera `Accept` distinta de JSON
+- **THEN** la respuesta sigue siendo JSON
 
 ### Requirement: Pantalla de registro
 La aplicación SHALL ofrecer en `/register` un formulario para crear cuenta con los campos nombre completo (opcional), email, contraseña (con la indicación "Entre 8 y 32 caracteres.") y repetición de contraseña, un botón "Crear cuenta" y un enlace a "Inicia sesión".
@@ -174,8 +182,12 @@ La aplicación SHALL explicar en la pantalla de inicio de sesión por qué no se
 - **THEN** llega a la pantalla de inicio de sesión con un aviso que explica el fallo, y una recarga posterior con el servidor disponible recupera su sesión sin volver a introducir credenciales
 
 #### Scenario: El intento actual prevalece
-- **WHEN** hay un aviso de sesión perdida y la persona intenta entrar y falla
+- **WHEN** hay un aviso de sesión perdida y la persona intenta entrar y falla con un error general (credenciales incorrectas, sin conexión o fallo del servidor)
 - **THEN** se muestra el error del intento actual en lugar del aviso anterior
+
+#### Scenario: Errores por campo en el inicio de sesión
+- **WHEN** la persona pulsa "Entrar" con el email o la contraseña vacíos
+- **THEN** aparece bajo cada campo afectado su mensaje en castellano (por ejemplo "Falta rellenar el email.") y, si había un aviso de sesión perdida, este sigue visible
 
 ### Requirement: Persistencia de la sesión
 La aplicación SHALL mantener la sesión iniciada al recargar la página o al cerrar y reabrir el navegador, mientras el servidor siga aceptando la credencial.
@@ -223,7 +235,7 @@ La aplicación SHALL ofrecer en el perfil un botón "Cerrar sesión" que termine
 
 #### Scenario: Cierre de sesión
 - **WHEN** la persona pulsa "Cerrar sesión"
-- **THEN** el botón muestra "Cerrando sesión…" y deshabilitado, la sesión deja de estar guardada en el navegador y la persona llega a la pantalla de inicio de sesión
+- **THEN** la sesión deja de estar guardada en el navegador y la persona llega a la pantalla de inicio de sesión de inmediato, sin esperar a la respuesta del servidor
 
 #### Scenario: Cierre con el servidor inaccesible
 - **WHEN** la persona pulsa "Cerrar sesión" y el servidor no responde o ya no reconoce la credencial
