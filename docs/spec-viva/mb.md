@@ -29,6 +29,16 @@ El sistema SHALL rechazar con estado 422 y una lista `errors` (cada elemento con
 - **WHEN** se envía el registro con un email que ya pertenece a otra cuenta
 - **THEN** la respuesta es 422 con un error sobre el campo `email` de regla `database.unique`
 
+#### Scenario: Email con distinta capitalización
+
+- **WHEN** se envía el registro con un email que solo difiere en mayúsculas o minúsculas de otro ya registrado
+- **THEN** se crea una cuenta distinta, porque el email se trata como sensible a mayúsculas, y el login también distingue mayúsculas
+
+#### Scenario: Campo de nombre ausente
+
+- **WHEN** se envía el registro sin la clave `fullName`
+- **THEN** la respuesta es 422 con un error de regla `required` sobre `fullName`; un `fullName` vacío se trata como nulo
+
 #### Scenario: Contraseñas que no coinciden
 
 - **WHEN** se envía el registro con una `passwordConfirmation` distinta de `password`
@@ -189,6 +199,11 @@ El sistema SHALL mostrar en `/profile` una tarjeta con las iniciales del usuario
 - **WHEN** una persona con sesión y nombre «Ada Lovelace» abre su perfil
 - **THEN** ve las iniciales «AL», el nombre «Ada Lovelace», su email y la fecha de alta, por ejemplo «18 de diciembre de 2026»
 
+#### Scenario: Iniciales según el nombre
+
+- **WHEN** abre su perfil una persona cuyo nombre tiene una sola palabra («Ada») o más de dos («Ada King Lovelace»)
+- **THEN** las iniciales son las dos primeras letras del nombre («AD») si es una sola palabra, y las de las dos primeras palabras («AK») si son varias
+
 #### Scenario: Perfil de usuario sin nombre
 
 - **WHEN** abre su perfil una persona que se registró sin nombre
@@ -201,7 +216,7 @@ El sistema SHALL cerrar la sesión al pulsar «Cerrar sesión» y llevar a la pe
 #### Scenario: Cierre normal
 
 - **WHEN** la persona pulsa «Cerrar sesión» en su perfil
-- **THEN** el botón muestra «Cerrando sesión…» y queda deshabilitado, la persona llega al login y, al intentar abrir el perfil de nuevo, vuelve a ser enviada al login
+- **THEN** la sesión se cierra de inmediato en el navegador, la persona llega al login y, al intentar abrir el perfil de nuevo, vuelve a ser enviada al login
 
 #### Scenario: El servidor no responde al cerrar
 
