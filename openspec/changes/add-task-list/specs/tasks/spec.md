@@ -11,9 +11,9 @@ El sistema SHALL ofrecer una sola lista con todas las tareas del espacio, idént
 - **WHEN** otra persona crea una tarea y yo pido la lista
 - **THEN** esa tarea está en la respuesta, aunque su responsable sea esa otra persona
 
-#### Scenario: No hay forma de ocultar una tarea
-- **WHEN** se crea o actualiza una tarea con cualquier combinación de datos de la API
-- **THEN** ninguna produce una tarea que otra persona registrada no vea en la lista
+#### Scenario: Crear o actualizar no admite ninguna marca de privacidad
+- **WHEN** se envía a `POST` o `PATCH` un campo de visibilidad, como `private` o `visibleTo`
+- **THEN** se ignora, y la tarea sigue apareciendo en la lista de todas las personas registradas
 
 #### Scenario: No existe una vista «mis tareas»
 - **WHEN** se recorren las rutas de la API de tareas y las pantallas de la aplicación
@@ -22,6 +22,10 @@ El sistema SHALL ofrecer una sola lista con todas las tareas del espacio, idént
 #### Scenario: Sin sesión no hay tareas
 - **WHEN** se pide `GET /api/v1/tasks` sin token válido, o se abre la pantalla de tareas sin haber iniciado sesión
 - **THEN** la API responde 401 sin ninguna tarea y la pantalla redirige a iniciar sesión
+
+#### Scenario: La sesión se pierde con la pantalla abierta
+- **WHEN** con `/tasks` abierta, el token deja de valer y cualquier llamada de tareas responde 401
+- **THEN** la sesión local se cierra y la persona es llevada a iniciar sesión, en lugar de quedarse en la pantalla con un aviso
 
 #### Scenario: Cualquier rol ve la lista entera
 - **WHEN** cualquier persona registrada pide la lista
@@ -57,13 +61,9 @@ Cada tarea de la respuesta SHALL incluir su título, su estado y el nombre de su
 - **WHEN** se pide la lista
 - **THEN** `assignee` contiene únicamente `fullName`, sin email, contraseña, iniciales ni fechas de la cuenta
 
-#### Scenario: La tarea no tiene fecha de vencimiento
+#### Scenario: La tarea no tiene fechas
 - **WHEN** se pide la lista o se crea o actualiza una tarea
-- **THEN** ninguna tarea incluye campo de fecha de vencimiento y la API no acepta ninguno
-
-#### Scenario: El orden no está garantizado
-- **WHEN** se pide la lista
-- **THEN** la API devuelve las tareas sin aplicar ningún criterio de ordenación explícito
+- **THEN** la tarea devuelta no incluye fecha de vencimiento ni ninguna otra fecha, y la API no acepta ninguna
 
 ### Requirement: Crear una tarea con solo el título
 El sistema SHALL crear una tarea a partir únicamente de su título, dejándola en `pending` y con quien la crea como responsable.
@@ -109,13 +109,17 @@ El sistema SHALL rechazar con 422 y un error sobre el campo `title` toda creaci�
 
 #### Scenario: El error se explica junto al campo
 - **WHEN** la pantalla recibe uno de estos rechazos
-- **THEN** muestra el motivo en castellano bajo el campo de título y no añade ninguna fila
+- **THEN** muestra el motivo en castellano bajo el campo de título, no añade ninguna fila y conserva lo tecleado
 
 ### Requirement: Estados cerrados
 El sistema SHALL admitir exactamente tres estados, `pending`, `in_progress` y `done`, mostrados como «Pendiente», «En curso» y «Hecho», sin forma de añadir, renombrar ni eliminar estados.
 
 #### Scenario: Valor fuera del conjunto
 - **WHEN** se envía `PATCH /api/v1/tasks/:id` con un `status` distinto de `pending`, `in_progress` o `done`, incluidos los nombres en castellano
+- **THEN** la respuesta es 422 con un error sobre `status` y la tarea no cambia
+
+#### Scenario: Estado vacío o nulo
+- **WHEN** se envía `status` como cadena vacía o `null`
 - **THEN** la respuesta es 422 con un error sobre `status` y la tarea no cambia
 
 #### Scenario: Solo tres destinos en pantalla
@@ -135,7 +139,7 @@ El sistema SHALL permitir a cualquier persona registrada cambiar el estado de cu
 
 #### Scenario: Cambio desde la fila
 - **WHEN** se elige otro estado en el selector de una fila
-- **THEN** el nuevo estado se refleja de inmediato en la lista y se envía `PATCH /api/v1/tasks/:id` con ese `status`
+- **THEN** el nuevo estado se refleja de inmediato en la lista y se envía `PATCH /api/v1/tasks/:id` con ese `status`, sin diálogo de confirmación ni apertura de la tarea
 
 #### Scenario: Tarea de otra persona
 - **WHEN** se cambia el estado de una tarea cuyo responsable es otra persona
@@ -156,6 +160,10 @@ El sistema SHALL permitir a cualquier persona registrada cambiar el estado de cu
 #### Scenario: Tarea inexistente
 - **WHEN** se envía `PATCH /api/v1/tasks/:id` con un id que no existe
 - **THEN** la respuesta es 404 y no se crea ninguna tarea
+
+#### Scenario: Tarea inexistente desde la pantalla
+- **WHEN** la pantalla recibe un 404 al cambiar el estado de una fila
+- **THEN** retira esa fila de la lista y avisa en castellano de que la tarea ya no existe
 
 ### Requirement: Cambiar el responsable por API
 El sistema SHALL permitir a cualquier persona registrada cambiar el responsable de cualquier tarea mediante `assigneeId` en la actualización, y SHALL NOT ofrecerlo en la pantalla de este change.
@@ -188,7 +196,7 @@ La pantalla de tareas SHALL mostrar en cada fila el título, el responsable por 
 - **THEN** la fila muestra ese nombre, no su email ni su identificador
 
 #### Scenario: Responsable sin nombre
-- **WHEN** el responsable de una tarea no tiene nombre puesto
+- **WHEN** el responsable de una tarea no tiene nombre puesto, o este está en blanco
 - **THEN** la fila muestra «Sin nombre», nunca su email ni su identificador
 
 #### Scenario: Sin fechas ni marcas de vencida
@@ -199,9 +207,9 @@ La pantalla de tareas SHALL mostrar en cada fila el título, el responsable por 
 - **WHEN** otras personas usan la aplicación a la vez
 - **THEN** la pantalla no muestra quién está en línea ni actividad por persona
 
-#### Scenario: La lista no se refresca sola
-- **WHEN** otra persona cambia una tarea mientras se mira la pantalla
-- **THEN** la lista no cambia hasta que se vuelve a pedir, por ejemplo recargando
+#### Scenario: Carga y error al pedir la lista
+- **WHEN** la pantalla pide la lista
+- **THEN** muestra un estado de carga mientras espera y, si la petición falla, un aviso en castellano en lugar de una lista vacía
 
 ### Requirement: Espacio sin tareas
 Cuando no exista ninguna tarea, la pantalla SHALL explicar qué es la lista compartida y ofrecer crear la primera, en lugar de mostrar una lista vacía sin más.
